@@ -172,6 +172,7 @@ h3 { font-size: 13px; color: var(--tinta-2); }
 .delta .sube-bien, .delta .baja-bien { color: var(--bien-texto); font-weight: 600; }
 .delta .sube-mal, .delta .baja-mal { color: var(--mal-texto); font-weight: 600; }
 .kpi.destacado { background: var(--acento-suave); border-color: color-mix(in srgb, var(--acento) 25%, transparent); }
+.cuenta-total { background: var(--acento-suave); border-color: color-mix(in srgb, var(--acento) 25%, transparent); }
 
 /* ---------- gráficos ---------- */
 .grafico { width: 100%; height: 280px; }

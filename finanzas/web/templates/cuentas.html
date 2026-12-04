@@ -113,6 +113,21 @@
     <a class="pequeno" href="/movimientos?todos=1&cuenta={{ s.id }}">Ver movimientos →</a>
   </section>
   {% endfor %}
+  <section class="tarjeta cuenta cuenta-total {{ 'negativa' if proyectado < 0 }}">
+    <header>
+      <h2>Total</h2>
+      <span class="chip">{{ 'proyección' if programado else 'todas' }}</span>
+    </header>
+    <div class="saldo num">{{ proyectado|cop }}</div>
+    <dl class="flujo pequeno">
+      {% for s in saldos %}<dt>{{ s.nombre }}</dt><dd class="num">{{ s.proyectado|cop }}</dd>{% endfor %}
+    </dl>
+    <div class="detalle pequeno">
+      {% if programado %}<div>Proyección con programados: suma lo que tienes hoy (<span class="num">{{ total|cop }}</span>) y lo programado (<span class="num">{{ programado|cop(true) }}</span>).</div>
+      {% else %}<div>Suma de todas tus cuentas hoy.</div>{% endif %}
+    </div>
+    <a class="pequeno" href="/movimientos?todos=1">Ver todos los movimientos →</a>
+  </section>
 </div>
 {% endif %}
 

@@ -113,3 +113,10 @@ def test_web_submodulos_cuentas(web):
     r = web.post("/cuentas/transferir", data={"origen": "1", "destino": "4", "valor": "10k",
                                               "fecha": "2026-11-18", "vista": "total"})
     assert "Movimiento entre cuentas registrado" in r.text and "Total en cuentas" in r.text
+
+
+def test_web_cuadro_total_con_programados(web):
+    web.post("/movimientos/rapido", data={"texto": "45.000 almuerzo", "fecha": "2026-11-17"})
+    web.post("/movimientos/rapido", data={"texto": "550.000 arriendo", "fecha": "2026-11-28"})  # programado
+    r = web.get("/cuentas?vista=total").text
+    assert "cuenta-total" in r and "Proyección con programados: suma lo que tienes hoy" in r
