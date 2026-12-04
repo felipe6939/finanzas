@@ -267,5 +267,14 @@
       <form method="post" action="/configuracion/demo-cargar"><button class="btn">Cargar datos de ejemplo</button></form>
     {% endif %}
   </section>
+  <section class="tarjeta">
+    <header><h2>Empezar de cero</h2></header>
+    <p class="sec" style="margin-top:0">Borra <strong>todo</strong> lo registrado: movimientos, movimientos entre cuentas, «Me deben», gastos fijos, metas, reglas, cuentas y categorías creadas y saldos iniciales. La app queda como recién instalada.{% if modo_navegador() %} La versión anterior queda en el historial de la nube (Seguridad → versiones).{% endif %}</p>
+    <form method="post" action="/configuracion/empezar-de-cero" class="acciones" style="margin-top:0; align-items:end; flex-wrap:wrap">
+      <label>Fecha de inicio<br><input type="date" name="empezar_desde" value="{{ hoy.replace(day=1).isoformat() }}" required></label>
+      <label>Escribe BORRAR para confirmar<br><input type="text" name="confirmar" autocomplete="off" required pattern="[Bb][Oo][Rr][Rr][Aa][Rr]" style="font-size:16px"></label>
+      <button class="btn peligro">Borrar todo y empezar de cero</button>
+    </form>
+  </section>
 </div>
 {% endblock %}

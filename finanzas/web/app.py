@@ -628,6 +628,16 @@ def crear_app() -> FastAPI:
             elif seccion == "demo-eliminar":
                 n = demo.eliminar(con)
                 msg = f"Eliminados {n} movimientos de ejemplo."
+            elif seccion == "empezar-de-cero":
+                if form.get("confirmar", "").strip().upper() != "BORRAR":
+                    return ir("/configuracion", error="Para borrar todo escribe BORRAR en la casilla de confirmación.")
+                fecha = form.get("empezar_desde") or ""
+                try:
+                    date.fromisoformat(fecha)
+                except ValueError:
+                    return ir("/configuracion", error="Indica una fecha de inicio válida.")
+                demo.empezar_de_cero(con, fecha)
+                return ir("/", ok="Listo: se borró todo. La app empieza de cero.")
             else:
                 return ir("/configuracion", error="Sección desconocida.")
         except ErrorValidacion as e:

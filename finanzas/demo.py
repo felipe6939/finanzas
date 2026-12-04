@@ -184,3 +184,32 @@ def reiniciar(con: sqlite3.Connection, fecha_inicio: str | None = None) -> dict:
     for ruta in copias:
         Path(ruta).unlink(missing_ok=True)
     return {"movimientos_borrados": n, "respaldo": respaldo}
+
+
+def empezar_de_cero(con: sqlite3.Connection, fecha_inicio: str) -> dict:
+    """Deja la base EXACTAMENTE como recién instalada y fija la fecha de inicio.
+
+    Borra todo lo registrado: movimientos, transferencias, préstamos y abonos, gastos fijos,
+    metas, reglas, importaciones, cuentas/categorías creadas y saldos iniciales (las cuentas y
+    categorías base vuelven a su estado original). En el PC crea un respaldo antes; en el
+    navegador la versión anterior queda en el historial de la nube.
+    """
+    from . import config
+    from .db.migrar import migrar
+
+    inicio = date.fromisoformat(fecha_inicio)
+    respaldo = None if config.modo_navegador() else crear_respaldo(con, motivo="antes-de-empezar-de-cero")
+    n = con.execute("SELECT COUNT(*) FROM movimientos").fetchone()[0]
+    copias = [r["ruta_copia"] for r in con.execute("SELECT ruta_copia FROM lotes_importacion").fetchall()]
+    nueva = sqlite3.connect(":memory:", isolation_level=None)
+    try:
+        nueva.execute("PRAGMA foreign_keys = ON")
+        migrar(nueva, respaldar=False)
+        catalogos.fijar_config(nueva, "fecha_inicio", inicio.isoformat())
+        nueva.backup(con)  # reemplaza la base completa de una vez (todo o nada)
+    finally:
+        nueva.close()
+    for ruta in copias:
+        if ruta:
+            Path(ruta).unlink(missing_ok=True)
+    return {"movimientos_borrados": n, "respaldo": respaldo}
