@@ -30,11 +30,12 @@ def test_saldos_por_cuenta_suman_el_patrimonio(con):
     pid = prestamos.guardar_inicial(con, None, "Ana", 100_000)
     prestamos.registrar_abono(con, pid, "2026-11-19", 40_000, id_cuenta(con, "BBVA"))
     assert _saldo(con, "Nequi") == 1_000_000 - 50_000 - 200_000
-    assert _saldo(con, "Efectivo") == 200_000 - 30_000
+    assert _saldo(con, "Efectivo") == 200_000             # el gasto programado aún no sale
     assert _saldo(con, "BBVA") == 40_000
-    assert sum(s["saldo"] for s in saldos.saldos(con)) == resumen.posicion(con, date.max)["patrimonio"]
+    assert sum(s["saldo"] for s in saldos.saldos(con)) == resumen.posicion(con, date(2026, 11, 20))["patrimonio"]
+    assert sum(s["proyectado"] for s in saldos.saldos(con)) == resumen.posicion(con, date.max)["patrimonio"]
     efectivo = next(s for s in saldos.saldos(con) if s["nombre"] == "Efectivo")
-    assert efectivo["programado"] == -30_000
+    assert efectivo["programado"] == -30_000 and efectivo["proyectado"] == 170_000
 
 
 def test_transferencia_no_cambia_cifras_del_mes(con):
@@ -92,14 +93,14 @@ def test_saldos_del_mes(con):
     mes = {s["nombre"]: s for s in saldos.saldos_mes(con, Mes(2026, 11))}
     n, e = mes["Nequi"], mes["Efectivo"]
     assert n["inicio"] == 350_000 and e["inicio"] == 50_000
-    assert (n["ingresos"], n["gastos"], n["enviado"]) == (300_000, 65_000, 20_000)
-    assert n["final"] == 350_000 + 300_000 - 65_000 - 20_000
-    assert n["programado"] == -25_000 and n["ahorro"] == 60_000
+    assert (n["ingresos"], n["gastos"], n["enviado"]) == (300_000, 40_000, 20_000)  # hasta hoy (20 nov)
+    assert n["final"] == 350_000 + 300_000 - 40_000 - 20_000
+    assert n["programado"] == -25_000 and n["proyectado"] == n["final"] - 25_000 and n["ahorro"] == 60_000
     assert e["recibido"] == 20_000 and e["final"] == 70_000
     # El final de noviembre es el inicio de diciembre; el total suma todos los meses.
     dic = {s["nombre"]: s for s in saldos.saldos_mes(con, Mes(2026, 12))}
-    assert dic["Nequi"]["inicio"] == n["final"]
-    assert _saldo(con, "Nequi") == n["final"] - 99_000
+    assert dic["Nequi"]["inicio"] == n["proyectado"]
+    assert _saldo(con, "Nequi") == n["final"]
 
 
 def test_web_submodulos_cuentas(web):

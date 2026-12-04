@@ -441,12 +441,13 @@ def crear_app() -> FastAPI:
             visibles = [s for s in lista if s["activa"] or s["saldo"]]
             extra = {"total": sum(s["saldo"] for s in lista),
                      "programado": sum(s["programado"] for s in lista),
-                     "posicion": resumen.posicion(con, date.max)}
+                     "proyectado": sum(s["proyectado"] for s in lista),
+                     "posicion": resumen.posicion(con, hoy())}
         else:
             lista = saldos.saldos_mes(con, mes)
             visibles = [s for s in lista if s["activa"] or s["inicio"] or s["entradas"] or s["salidas"]]
             extra = {k: sum(s[k] for s in lista)
-                     for k in ("inicio", "final", "entradas", "salidas", "programado", "ahorro")}
+                     for k in ("inicio", "final", "entradas", "salidas", "programado", "proyectado", "ahorro")}
         return render(
             request, "cuentas.html", vista=vista, mes=mes, saldos=visibles,
             transferencias=saldos.listar_transferencias(con), **extra, **contexto_formulario(con),

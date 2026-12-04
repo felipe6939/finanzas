@@ -7,7 +7,7 @@
   <div>
     <h1>{{ mes.etiqueta }}</h1>
     <div class="sub">
-      {% if k.parcial %}Mes en curso · datos hasta el {{ hoy|fecha }}{% if k.hay_programado %} y programados hasta el {{ k.periodo.hasta|fecha }}{% endif %}{% if mes_inicio < mes %} · comparado con el mismo periodo de {{ mes.anterior().nombre }}{% else %} · primer mes del sistema{% endif %}
+      {% if k.parcial %}Mes en curso · datos hasta el {{ hoy|fecha }}{% if k.hay_programado %} (lo programado va aparte, como proyección){% endif %}{% if mes_inicio < mes %} · comparado con el mismo periodo de {{ mes.anterior().nombre }}{% else %} · primer mes del sistema{% endif %}
       {% else %}Mes cerrado{% if mes_inicio < mes %} · comparado con {{ mes.anterior().etiqueta }}{% else %} · primer mes del sistema{% endif %}{% endif %}
     </div>
   </div>
@@ -64,9 +64,9 @@
     <div class="delta">{% if k.actual.tasa_ahorro is not none %}{{ k.actual.tasa_ahorro|pct }} de tus ingresos{% else %}<span class="muted">sin ingresos registrados</span>{% endif %}</div>
   </div>
   <div class="tarjeta kpi destacado">
-    <div class="etiqueta">Disponible {{ ('con lo registrado' if k.hay_programado else 'hoy') if k.parcial or k.hay_programado else 'al cierre' }}</div>
+    <div class="etiqueta">Disponible {{ 'hoy' if k.corte == hoy else 'al cierre' }}</div>
     <div class="valor">{{ k.posicion.disponible|cop }}</div>
-    <div class="delta">{% if k.hay_programado %}Incluye programados: {% if k.programado.ingreso %}<span class="num">+{{ k.programado.ingreso|cop }}</span> {% endif %}{% if k.programado.gasto %}<span class="num">−{{ k.programado.gasto|cop }}</span> {% endif %}{% if k.programado.ahorro %}<span class="num">ahorro {{ k.programado.ahorro|cop }}</span>{% endif %}<br>{% endif %}Ahorro acumulado: {{ k.posicion.ahorro_acumulado|cop }}{% if k.posicion.me_deben %}<br><a href="/configuracion#me-deben">Te deben: {{ k.posicion.me_deben|cop }}</a> (aparte){% endif %}</div>
+    <div class="delta">{% if k.hay_programado %}Proyección con programados ({% if k.programado.ingreso %}<span class="num">+{{ k.programado.ingreso|cop }}</span>{% endif %}{% if k.programado.gasto %} <span class="num">−{{ k.programado.gasto|cop }}</span>{% endif %}{% if k.programado.ahorro %} <span class="num">ahorro {{ k.programado.ahorro|cop }}</span>{% endif %}): <span class="num">{{ k.proyectado.disponible|cop }}</span><br>{% endif %}Ahorro acumulado: {{ k.posicion.ahorro_acumulado|cop }}{% if k.posicion.me_deben %}<br><a href="/configuracion#me-deben">Te deben: {{ k.posicion.me_deben|cop }}</a> (aparte){% endif %}</div>
   </div>
 </div>
 

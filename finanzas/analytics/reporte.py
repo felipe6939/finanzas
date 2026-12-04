@@ -140,7 +140,7 @@ def datos(con: sqlite3.Connection, hasta: date | None = None) -> dict:
     con_programados = None
     if n_prog or transf_prog:
         pos_total = resumen.posicion(con, date.max)
-        finales = {s_["id"]: s_["saldo"] for s_ in saldos.saldos(con)}
+        finales = {s_["id"]: s_["proyectado"] for s_ in saldos.saldos(con)}
         nombres = {c["id"]: c for c in catalogos.listar_cuentas(con)}
         cuentas_prog = []
         for cid, c in nombres.items():

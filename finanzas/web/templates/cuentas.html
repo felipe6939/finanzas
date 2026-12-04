@@ -5,8 +5,8 @@
   <div>
     <h1>Cuentas</h1>
     <div class="sub">
-      {% if vista == "mes" %}Cómo se movió el dinero de cada cuenta en {{ mes.nombre }} de {{ mes.anio }}{% if programado %}, incluidos los programados del mes{% endif %}.
-      {% else %}Dinero en cada cuenta sumando todos los meses{% if programado %}, incluidos los programados{% endif %}.{% endif %}
+      {% if vista == "mes" %}Cómo se movió el dinero de cada cuenta en {{ mes.nombre }} de {{ mes.anio }}, con lo que tienes hoy{% if programado %}. Lo programado va aparte, como proyección{% endif %}.
+      {% else %}Dinero en cada cuenta sumando todos los meses, hasta hoy{% if programado %}. Lo programado va aparte, como proyección{% endif %}.{% endif %}
     </div>
   </div>
   <nav class="segmento" aria-label="Submódulos de cuentas">
@@ -23,19 +23,19 @@
     <div class="delta">Saldo de tus cuentas el 1 de {{ mes.nombre }}</div>
   </div>
   <div class="tarjeta kpi">
-    <div class="etiqueta">Entró en el mes</div>
+    <div class="etiqueta">Entró en el mes, hasta hoy</div>
     <div class="valor">{{ entradas|cop }}</div>
     <div class="delta">Ingresos, pagos recibidos y lo que llegó de otra cuenta</div>
   </div>
   <div class="tarjeta kpi">
-    <div class="etiqueta">Salió en el mes</div>
+    <div class="etiqueta">Salió en el mes, hasta hoy</div>
     <div class="valor">{{ salidas|cop }}</div>
     <div class="delta">Gastos y lo que enviaste a otra cuenta</div>
   </div>
   <div class="tarjeta kpi destacado">
-    <div class="etiqueta">Al final de {{ mes.nombre }}</div>
+    <div class="etiqueta">Hoy, {{ hoy|fecha }}</div>
     <div class="valor" style="color: {{ 'var(--mal-texto)' if final < 0 else 'inherit' }}">{{ final|cop }}</div>
-    <div class="delta">{% if programado %}Incluye programados: <span class="num">{{ programado|cop(true) }}</span>{% else %}Con lo registrado hasta hoy{% endif %}</div>
+    <div class="delta">{% if programado %}Proyección al cierre de {{ mes.nombre }} sumando programados (<span class="num">{{ programado|cop(true) }}</span>): <span class="num">{{ proyectado|cop }}</span>{% else %}Saldo de tus cuentas hoy{% endif %}</div>
   </div>
 </div>
 
@@ -55,12 +55,12 @@
       {% if s.gastos %}<dt>Gastos</dt><dd class="num">−{{ s.gastos|cop }}</dd>{% endif %}
       {% if s.prestado %}<dt>Prestado</dt><dd class="num">−{{ s.prestado|cop }}</dd>{% endif %}
       {% if s.enviado %}<dt>Enviado a otra cuenta</dt><dd class="num">−{{ s.enviado|cop }}</dd>{% endif %}
-      <dt class="total">Al final del mes</dt><dd class="num total">{{ s.final|cop }}</dd>
+      <dt class="total">Hoy</dt><dd class="num total">{{ s.final|cop }}</dd>
     </dl>
     <div class="detalle pequeno">
-      {% if s.programado %}<div>Incluye programados: <span class="num">{{ s.programado|cop(true) }}</span></div>{% endif %}
+      {% if s.programado %}<div>Programado este mes: <span class="num">{{ s.programado|cop(true) }}</span><br>Proyección al cierre del mes: <span class="num">{{ s.proyectado|cop }}</span></div>{% endif %}
       {% if s.ahorro %}<div>Apartado como ahorro este mes: <span class="num">{{ s.ahorro|cop }}</span></div>{% endif %}
-      {% if not s.entradas and not s.salidas %}<div class="muted">Sin movimientos este mes</div>{% endif %}
+      {% if not s.entradas and not s.salidas and not s.programado %}<div class="muted">Sin movimientos este mes</div>{% endif %}
     </div>
     {% if s.final < 0 %}
       <p class="alerta-cuenta pequeno">Saldo negativo: probablemente falta registrar un ingreso o dinero que pasaste a esta cuenta desde otra.</p>
@@ -73,9 +73,9 @@
 {% else %}
 <div class="rejilla r-kpi r-kpi-4" style="margin-bottom:16px">
   <div class="tarjeta kpi">
-    <div class="etiqueta">Total en cuentas</div>
+    <div class="etiqueta">Total en cuentas hoy</div>
     <div class="valor" style="color: {{ 'var(--mal-texto)' if total < 0 else 'inherit' }}">{{ total|cop }}</div>
-    <div class="delta">{% if programado %}Incluye programados: <span class="num">{{ programado|cop(true) }}</span>{% else %}Suma de tus {{ saldos|length }} cuentas{% endif %}</div>
+    <div class="delta">{% if programado %}Proyección sumando programados (<span class="num">{{ programado|cop(true) }}</span>): <span class="num">{{ proyectado|cop }}</span>{% else %}Suma de tus {{ saldos|length }} cuentas{% endif %}</div>
   </div>
   <div class="tarjeta kpi">
     <div class="etiqueta">Apartado como ahorro</div>
@@ -103,7 +103,7 @@
     </header>
     <div class="saldo num">{{ s.saldo|cop }}</div>
     <div class="detalle pequeno">
-      {% if s.programado %}<div>Incluye programados: <span class="num">{{ s.programado|cop(true) }}</span></div>{% endif %}
+      {% if s.programado %}<div>Programado: <span class="num">{{ s.programado|cop(true) }}</span><br>Proyección con programados: <span class="num">{{ s.proyectado|cop }}</span></div>{% endif %}
       {% if s.ahorro %}<div>Apartado como ahorro: <span class="num">{{ s.ahorro|cop }}</span></div>{% endif %}
       <div class="muted">{% if s.ultima %}Último movimiento: {{ s.ultima|fecha }}{% else %}Sin movimientos{% endif %}</div>
     </div>

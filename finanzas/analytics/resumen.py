@@ -43,13 +43,12 @@ def _ultima_fecha(con: sqlite3.Connection | None, mes: Mes) -> date | None:
 def periodos_comparables(mes: Mes, con: sqlite3.Connection | None = None) -> tuple[Periodo, Periodo, bool]:
     """(periodo actual, periodo de comparación, es_parcial).
 
-    En el mes en curso el periodo va hasta hoy o hasta el último movimiento registrado
-    (si hay programados con fecha futura), y se compara con el mes anterior hasta ese mismo día.
+    En el mes en curso el periodo va hasta HOY (lo programado con fecha futura no cuenta
+    todavía; se muestra aparte) y se compara con el mes anterior hasta ese mismo día.
     """
     h = hoy()
     anterior = mes.anterior()
     if mes.contiene(h):
-        h = max(h, _ultima_fecha(con, mes) or h)
         actual = Periodo(mes.inicio, h, f"1–{h.day} {mes.nombre[:3]}")
         fin_ant = dia_equivalente(anterior, h.day)
         previo = Periodo(anterior.inicio, fin_ant, f"1–{fin_ant.day} {anterior.nombre[:3]}")
@@ -99,11 +98,12 @@ def kpis(con: sqlite3.Connection, mes: Mes) -> dict:
     actual_p, previo_p, parcial = periodos_comparables(mes, con)
     a = _totales(con, actual_p.desde, actual_p.hasta)
     p = _totales(con, previo_p.desde, previo_p.hasta)
-    # Lo registrado mueve las cuentas desde que se registra, aunque tenga fecha futura:
-    # en el mes en curso (o futuro) la posición incluye todo lo registrado.
-    corte = mes.fin if mes.fin < hoy() else date.max
+    # La posición es la de HOY (o la del cierre en meses pasados): lo programado con fecha
+    # futura no mueve las cuentas todavía; se muestra aparte como proyección.
+    corte = mes.fin if mes.fin < hoy() else hoy()
     pos = posicion(con, corte)
-    programado = _totales(con, hoy() + timedelta(days=1), corte)
+    programado = _totales(con, hoy() + timedelta(days=1), date.max) if corte == hoy() else dict.fromkeys(("ingreso", "gasto", "ahorro"), 0)
+    proyectado = posicion(con, date.max) if any(programado.values()) else pos
 
     def bloque(t: dict) -> dict:
         balance = t["ingreso"] - t["gasto"]
@@ -124,6 +124,7 @@ def kpis(con: sqlite3.Connection, mes: Mes) -> dict:
         "posicion": pos,
         "corte": corte,
         "programado": programado,
+        "proyectado": proyectado,
         "hay_programado": any(programado.values()),
         "hay_datos": any(a.values()),
         "hay_comparacion": any(p.values()),
@@ -225,8 +226,7 @@ def ritmo_de_gasto(con: sqlite3.Connection, mes: Mes) -> dict:
         return serie
 
     h = hoy()
-    ultimo = _ultima_fecha(con, mes)
-    ultimo_dia = max(h.day, ultimo.day if ultimo else 0) if mes.contiene(h) else mes.dias
+    ultimo_dia = h.day if mes.contiene(h) else mes.dias  # mes en curso: hasta hoy
     anterior = mes.anterior()
     return {
         "dias": list(range(1, mes.dias + 1)),
@@ -296,7 +296,7 @@ def insights(con: sqlite3.Connection, mes: Mes) -> list[dict]:
     # Proyección: solo para el mes en curso y con al menos 7 días transcurridos.
     # Solo se extrapolan los gastos VARIABLES; los fijos y extraordinarios no se repiten
     # cada día (el arriendo no se paga 30 veces).
-    h = k["periodo"].hasta  # hoy, o el último movimiento programado del mes
+    h = k["periodo"].hasta  # hoy en el mes en curso
     if k["parcial"] and h.day >= 7 and h.day < mes.dias:
         nat = {d["clave"]: d["total"] for d in distribucion(con, mes, "naturaleza")}
         variables = nat.get("variable", 0)

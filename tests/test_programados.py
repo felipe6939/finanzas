@@ -1,4 +1,4 @@
-"""Movimientos con fecha futura: cuentan desde que se registran y se identifican como programados."""
+"""Movimientos con fecha futura (programados): no mueven el saldo de hoy; se muestran aparte como proyección."""
 from datetime import date
 
 from finanzas.analytics import resumen
@@ -16,14 +16,15 @@ def _mov(con, fecha, valor, tipo="gasto", cat="Arriendo"):
         categoria_id=id_categoria(con, cat, tipo)))
 
 
-def test_programado_mueve_las_cuentas_desde_ya(con):
+def test_programado_no_mueve_el_saldo_de_hoy(con):
     _mov(con, "2026-11-18", 20_000, cat="Mercado")
     _mov(con, "2026-11-28", 550_000)                       # arriendo programado este mes
     _mov(con, "2026-12-01", 3_000_000, "ingreso", "Salario")  # salario del mes que viene
     k = resumen.kpis(con, Mes(2026, 11))
-    assert k["posicion"]["disponible"] == -20_000 - 550_000 + 3_000_000
-    assert k["actual"]["gastos"] == 570_000                 # noviembre incluye el arriendo programado
-    assert k["periodo"].hasta == date(2026, 11, 28)          # y se compara hasta el día 28
+    assert k["posicion"]["disponible"] == -20_000                       # hoy: solo lo ya ocurrido
+    assert k["proyectado"]["disponible"] == -20_000 - 550_000 + 3_000_000  # proyección aparte
+    assert k["actual"]["gastos"] == 20_000                  # noviembre: solo lo ocurrido hasta hoy
+    assert k["periodo"].hasta == date(2026, 11, 20)          # y se compara hasta el día 20
     assert k["hay_programado"] and k["programado"]["ingreso"] == 3_000_000
     assert resumen.kpis(con, Mes(2026, 12))["actual"]["ingresos"] == 3_000_000
 
@@ -39,4 +40,4 @@ def test_web_registro_rapido_con_fecha_futura(web):
     r = web.post("/movimientos/rapido", data={"texto": "550.000 arriendo", "fecha": "2026-11-28"})
     assert "Registrado" in r.text
     assert "programado" in web.get("/movimientos").text
-    assert "Incluye programados" in web.get("/").text
+    assert "Proyección con programados" in web.get("/").text

@@ -3,9 +3,10 @@
 Saldo de una cuenta = saldo inicial + ingresos − gastos − préstamos hechos desde ella
                       + pagos recibidos en ella − enviado a otras cuentas + recibido de otras.
 El ahorro (tipo «ahorro») no saca dinero de la cuenta: lo marca como apartado.
-Todo lo registrado cuenta, también lo programado con fecha futura.
+El saldo es el de HOY: lo programado (fecha futura) no cuenta todavía; se muestra aparte
+como proyección (`programado` y `proyectado`).
 `saldos` da el saldo con todos los meses; `saldos_mes`, cómo se movió cada cuenta en un mes.
-La suma de los saldos es igual al patrimonio líquido de `resumen.posicion`.
+La suma de los saldos es igual al patrimonio líquido de `resumen.posicion` a hoy.
 """
 from __future__ import annotations
 
@@ -75,16 +76,18 @@ _VACIO = {"ingresos": 0, "gastos": 0, "ahorro": 0, "prestado": 0, "abonos": 0, "
 
 
 def saldos(con: sqlite3.Connection) -> list[dict]:
-    """Saldo actual de cada cuenta con todo lo registrado (de todos los meses)."""
-    todo = flujos(con)
+    """Saldo de cada cuenta HOY (todos los meses hasta hoy) y su proyección con lo programado."""
+    al_dia = flujos(con, None, hoy())
     futuro = flujos(con, hoy() + timedelta(days=1))
     res = []
     for c in catalogos.listar_cuentas(con):
-        f = todo.get(c["id"], _VACIO)
+        f = al_dia.get(c["id"], _VACIO)
+        saldo = c["saldo_inicial"] + f["neto"]
+        programado = futuro.get(c["id"], _VACIO)["neto"]
         res.append({
             "id": c["id"], "nombre": c["nombre"], "tipo": c["tipo"], "activa": bool(c["activa"]),
-            "por_defecto": bool(c["por_defecto"]), "saldo": c["saldo_inicial"] + f["neto"],
-            "programado": futuro.get(c["id"], _VACIO)["neto"],
+            "por_defecto": bool(c["por_defecto"]), "saldo": saldo,
+            "programado": programado, "proyectado": saldo + programado,
             "ahorro": f["ahorro"], "ultima": f["ultima"],
             "ingresos": f["ingresos"], "gastos": f["gastos"],
         })
@@ -94,20 +97,22 @@ def saldos(con: sqlite3.Connection) -> list[dict]:
 def saldos_mes(con: sqlite3.Connection, mes: Mes) -> list[dict]:
     """Cómo se movió cada cuenta en un mes: saldo al empezar, entradas, salidas y saldo al final.
 
-    El saldo al final incluye lo programado con fecha dentro del mes.
+    En el mes en curso `final` es el saldo de HOY; lo programado del mes va aparte
+    (`programado`) y `proyectado` = final + programado (proyección al cierre del mes).
     """
     antes = flujos(con, None, mes.inicio - timedelta(days=1))
-    del_mes = flujos(con, mes.inicio, mes.fin)
+    del_mes = flujos(con, mes.inicio, min(mes.fin, hoy()))
     manana = hoy() + timedelta(days=1)
     futuro = flujos(con, max(manana, mes.inicio), mes.fin) if manana <= mes.fin else {}
     res = []
     for c in catalogos.listar_cuentas(con):
         inicio = c["saldo_inicial"] + antes.get(c["id"], _VACIO)["neto"]
         f = del_mes.get(c["id"], _VACIO)
+        programado = futuro.get(c["id"], _VACIO)["neto"]
         res.append({
             "id": c["id"], "nombre": c["nombre"], "tipo": c["tipo"], "activa": bool(c["activa"]),
             "por_defecto": bool(c["por_defecto"]), "inicio": inicio, "final": inicio + f["neto"],
-            "programado": futuro.get(c["id"], _VACIO)["neto"],
+            "programado": programado, "proyectado": inicio + f["neto"] + programado,
             **{k: f[k] for k in ("ingresos", "gastos", "ahorro", "prestado", "abonos", "enviado",
                                  "recibido", "entradas", "salidas", "neto", "ultima")},
         })
