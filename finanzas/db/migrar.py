@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import sqlite3
 
+from .. import config
 from .conexion import ejecutar_script, transaccion, version_esquema
-from .migraciones import m001_esquema, m002_datos_base, m003_me_deben, m004_transferencias, m005_gastos_fijos
+from .migraciones import m001_esquema, m002_datos_base, m003_me_deben, m004_transferencias, m005_gastos_fijos, m006_cuadres
 
 MIGRACIONES = [
     (1, m001_esquema.aplicar),
@@ -16,6 +17,7 @@ MIGRACIONES = [
     (3, m003_me_deben.aplicar),
     (4, m004_transferencias.aplicar),
     (5, m005_gastos_fijos.aplicar),
+    (6, m006_cuadres.aplicar),
 ]
 
 VERSION_ACTUAL = MIGRACIONES[-1][0]
@@ -28,7 +30,8 @@ def migrar(con: sqlite3.Connection, respaldar: bool = True) -> list[int]:
             f"La base de datos (v{actual}) es más nueva que el código (v{VERSION_ACTUAL})."
         )
     pendientes = [(n, fn) for n, fn in MIGRACIONES if n > actual]
-    if pendientes and actual > 0 and respaldar:
+    # En el navegador el historial de la nube hace de respaldo (como en el respaldo diario).
+    if pendientes and actual > 0 and respaldar and not config.modo_navegador():
         from ..respaldo import crear_respaldo
         crear_respaldo(con, motivo=f"antes-de-migrar-v{actual}")
     aplicadas = []

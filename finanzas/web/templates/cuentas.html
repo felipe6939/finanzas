@@ -5,17 +5,21 @@
   <div>
     <h1>Cuentas</h1>
     <div class="sub">
-      {% if vista == "mes" %}Cómo se movió el dinero de cada cuenta en {{ mes.nombre }} de {{ mes.anio }}, con lo que tienes hoy{% if programado %}. Lo programado va aparte, como proyección{% endif %}.
+      {% if vista == "cuadre" %}Escribe cuánto tienes de verdad en cada cuenta y registra lo que falta hasta que la diferencia quede en 0.
+      {% elif vista == "mes" %}Cómo se movió el dinero de cada cuenta en {{ mes.nombre }} de {{ mes.anio }}, con lo que tienes hoy{% if programado %}. Lo programado va aparte, como proyección{% endif %}.
       {% else %}Dinero en cada cuenta sumando todos los meses, hasta hoy{% if programado %}. Lo programado va aparte, como proyección{% endif %}.{% endif %}
     </div>
   </div>
   <nav class="segmento" aria-label="Submódulos de cuentas">
     <a href="/cuentas" {% if vista == "mes" %}class="activo" aria-current="page"{% endif %}>Cuentas {{ mes.etiqueta }}</a>
     <a href="/cuentas?vista=total" {% if vista == "total" %}class="activo" aria-current="page"{% endif %}>Cuentas Total</a>
+    <a href="/cuentas?vista=cuadre" {% if vista == "cuadre" %}class="activo" aria-current="page"{% endif %}>Cuadrar</a>
   </nav>
 </div>
 
-{% if vista == "mes" %}
+{% if vista == "cuadre" %}
+{% include "_cuadre.html" %}
+{% elif vista == "mes" %}
 <div class="rejilla r-kpi r-kpi-4" style="margin-bottom:16px">
   <div class="tarjeta kpi">
     <div class="etiqueta">Al empezar {{ mes.nombre }}</div>

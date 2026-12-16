@@ -51,6 +51,9 @@ web (FastAPI)   CLI (python -m finanzas)   Skill importar-movimientos (usa la CL
 - Panel Cuentas con dos submódulos: «Cuentas <mes actual>» (`saldos.saldos_mes`: saldo al empezar el mes,
   entradas, salidas y saldo al final, con los programados del mes) y «Cuentas Total» (`saldos.saldos`:
   todos los meses). El final de un mes es el inicio del siguiente.
+- Submódulo «Cuadrar» (`services/cuadre.py`, tablas `cuadres`/`cuadres_saldos`): el usuario escribe el saldo
+  real de cada cuenta a una fecha; diferencia = real − saldo de la app a esa fecha. No crea movimientos:
+  el usuario registra lo que falta hasta que quede en 0. Un solo cuadre abierto a la vez.
 - «Me deben» no es disponible ni ingreso. Un pago recibido vuelve a la cuenta (sube el
   disponible) y reduce lo que te deben; no cuenta como ingreso del mes.
 - El mes en curso se compara con el mes anterior hasta el mismo día.

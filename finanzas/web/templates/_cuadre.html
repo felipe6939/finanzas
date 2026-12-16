@@ -1,0 +1,160 @@
+{# Submódulo «Cuadrar» del panel Cuentas: saldo real frente al de la app. #}
+{% if not cuadre %}
+<div class="rejilla r-2" style="margin-bottom:16px">
+  <section class="tarjeta">
+    <header><h2>Empezar un cuadre</h2><span class="muted">saldo real de cada cuenta</span></header>
+    <form method="post" action="/cuentas/cuadre-empezar">
+      <input type="hidden" name="vista" value="cuadre">
+      <div class="campos">
+        <div><label>Saldos reales al día</label><input type="date" name="fecha" value="{{ hoy.isoformat() }}" min="{{ fecha_inicio.isoformat() }}" max="{{ hoy.isoformat() }}" required></div>
+      </div>
+      <table>
+        <thead><tr><th>Cuenta</th><th class="der">En la app hoy</th><th class="der">Saldo real</th></tr></thead>
+        <tbody>
+        {% for s in saldos_hoy %}
+          <tr>
+            <td><strong>{{ s.nombre }}</strong></td>
+            <td class="der num muted">{{ s.saldo|cop }}</td>
+            <td class="der"><input type="text" name="real_{{ s.id }}" inputmode="decimal" placeholder="$ 0" style="width:100%; max-width:170px; text-align:right" aria-label="Saldo real de {{ s.nombre }}"></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p class="muted pequeno">Mira en Nequi, Bancolombia, BBVA y en tu billetera cuánto tienes ahora. Deja en blanco una cuenta si no la quieres cuadrar. Acepta 0 y valores negativos (<code>-50.000</code>).</p>
+      <div class="acciones"><button class="btn primario">Empezar cuadre</button></div>
+    </form>
+  </section>
+
+  <section class="tarjeta">
+    <header><h2>Cuadres anteriores</h2></header>
+    {% if ultimos_cuadres %}
+    <table>
+      <tbody>
+      {% for c in ultimos_cuadres %}
+        <tr>
+          <td><strong>Saldos al {{ c.fecha|fecha_dia }}</strong><div class="muted pequeno">Terminado el {{ c.cerrado_en[:10]|fecha_dia }}</div></td>
+          <td class="der">{% if c.diferencia_final == 0 %}<span class="chip ingreso">cuadró</span>{% else %}<span class="chip">quedó {{ c.diferencia_final|cop(true) }}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <div class="vacio">Todavía no has hecho ningún cuadre.<br>Úsalo cuando lleves días sin registrar: escribes lo que tienes de verdad y la app te dice cuánto falta en cada cuenta.</div>
+    {% endif %}
+  </section>
+</div>
+
+{% else %}
+{% set dif = cuadre.diferencia %}
+<div class="rejilla r-kpi r-kpi-4" style="margin-bottom:16px">
+  <div class="tarjeta kpi">
+    <div class="etiqueta">Saldo real</div>
+    <div class="valor">{{ cuadre.real|cop }}</div>
+    <div class="delta">Lo que escribiste, al {{ cuadre.fecha|fecha_dia }}</div>
+  </div>
+  <div class="tarjeta kpi">
+    <div class="etiqueta">En la app</div>
+    <div class="valor">{{ cuadre.app|cop }}</div>
+    <div class="delta">Con lo registrado hasta el {{ cuadre.fecha|fecha_dia }}</div>
+  </div>
+  <div class="tarjeta kpi destacado">
+    <div class="etiqueta">Diferencia total</div>
+    <div class="valor" style="color: {{ 'var(--bien-texto)' if cuadre.cuadrado else 'var(--mal-texto)' }}">{{ dif|cop(true) }}</div>
+    <div class="delta">Real − app</div>
+  </div>
+  <div class="tarjeta kpi">
+    <div class="etiqueta">Estado</div>
+    <div class="valor" style="color: {{ 'var(--bien-texto)' if cuadre.cuadrado else 'inherit' }}">{{ "Cuadrado ✓" if cuadre.cuadrado else cuadre.pendientes ~ (" cuenta" if cuadre.pendientes == 1 else " cuentas") }}</div>
+    <div class="delta">{{ "Todas las cuentas coinciden" if cuadre.cuadrado else "con diferencia por revisar" }}</div>
+  </div>
+</div>
+
+<section class="tarjeta" style="margin-bottom:16px">
+  <form class="rapido" method="post" action="/movimientos/rapido">
+    <input type="hidden" name="volver" value="/cuentas?vista=cuadre">
+    <input type="text" name="texto" placeholder="Registra lo que falta: 45.000 almuerzo nequi  ·  +200.000 pago bbva" autocomplete="off" autofocus data-etiquetas>
+    <input type="date" name="fecha" value="{{ cuadre.fecha }}" min="{{ fecha_inicio.isoformat() }}" max="{{ cuadre.fecha }}" aria-label="Fecha del movimiento">
+    <button class="btn primario">Registrar</button>
+  </form>
+  <div class="ayuda-rapido">Pon la fecha real de cada movimiento: solo cuentan los que son hasta el {{ cuadre.fecha|fecha_dia }}. Sin signo = gasto · <code>+</code> ingreso · escribe la cuenta (<code>nequi</code>, <code>bancolombia</code>, <code>bbva</code>, <code>efectivo</code>) para que se descuente de la correcta. Si pasaste plata de una cuenta a otra, usa «Mover dinero entre cuentas» (abajo).</div>
+</section>
+
+<div class="rejilla r-cuentas" style="margin-bottom:16px">
+  {% for c in cuadre.cuentas %}
+  <section class="tarjeta cuenta {{ 'negativa' if c.diferencia }}">
+    <header>
+      <h2>{{ c.nombre }}</h2>
+      {% if c.real is none %}<span class="chip">sin incluir</span>
+      {% elif c.diferencia == 0 %}<span class="chip ingreso">cuadrada ✓</span>
+      {% else %}<span class="chip">{{ c.diferencia|cop(true) }}</span>{% endif %}
+    </header>
+    <dl class="flujo pequeno">
+      <dt>Saldo real</dt><dd class="num">{{ c.real|cop }}</dd>
+      <dt>En la app</dt><dd class="num">{{ c.app|cop }}</dd>
+      {% if c.real is not none %}<dt class="total">Diferencia</dt><dd class="num total">{{ c.diferencia|cop(true) }}</dd>{% endif %}
+    </dl>
+    {% if c.diferencia and c.diferencia > 0 %}
+      <p class="alerta-cuenta pequeno">Tienes {{ c.diferencia|cop }} más de lo que dice la app: falta registrar dinero que entró (un ingreso, un pago recibido o plata que llegó de otra cuenta).</p>
+    {% elif c.diferencia and c.diferencia < 0 %}
+      <p class="alerta-cuenta pequeno">Tienes {{ (-c.diferencia)|cop }} menos de lo que dice la app: falta registrar dinero que salió (gastos o plata que pasaste a otra cuenta).</p>
+    {% endif %}
+    <form method="post" action="/cuentas/cuadre-corregir" class="rapido" style="margin-bottom:8px">
+      <input type="hidden" name="vista" value="cuadre">
+      <input type="hidden" name="cuenta" value="{{ c.id }}">
+      <input type="text" name="real" inputmode="decimal" value="{{ ('-' if c.real < 0 else '') ~ (c.real|abs)|miles if c.real is not none else '' }}" placeholder="Saldo real" aria-label="Saldo real de {{ c.nombre }}" style="font-size:14px; padding:6px 10px">
+      <button class="btn peq">{{ "Corregir" if c.real is not none else "Incluir" }}</button>
+    </form>
+    <a class="pequeno" href="/movimientos?todos=1&cuenta={{ c.id }}">Ver movimientos →</a>
+  </section>
+  {% endfor %}
+</div>
+
+{% set con_mas = cuadre.cuentas|selectattr("diferencia")|selectattr("diferencia", "gt", 0)|list %}
+{% set con_menos = cuadre.cuentas|selectattr("diferencia")|selectattr("diferencia", "lt", 0)|list %}
+{% if con_mas and con_menos %}
+  <div class="banda aviso" style="margin-bottom:16px"><span class="icono">!</span>
+    <div>Una cuenta tiene de más y otra de menos: quizá pasaste plata entre ellas (por ejemplo, un retiro de Nequi a Efectivo). Regístralo en «Mover dinero entre cuentas».</div>
+  </div>
+{% endif %}
+
+<div class="rejilla r-2" style="margin-bottom:16px">
+  <section class="tarjeta">
+    <header><h2>Registrado en este cuadre</h2><span class="muted">{{ registrado|length }}</span></header>
+    {% if registrado %}
+    <table>
+      <tbody>
+      {% for m in registrado %}
+        <tr>
+          <td><strong>{{ m.descripcion }}</strong>
+            <div class="muted pequeno">{{ m.fecha|fecha_dia }}{% if m.cuenta %} · {{ m.cuenta }}{% endif %} · <span class="chip {{ m.tipo }}">{{ m.tipo }}</span>{% if m.fecha > cuadre.fecha %} <span class="chip">después del cuadre: no cuenta</span>{% endif %}</div></td>
+          <td class="der num">{{ ("+" if m.tipo == "ingreso" else "−" if m.tipo == "gasto" else "") }}{{ m.valor|cop }}</td>
+          <td class="der">{% if m.tipo != "transferencia" %}<a class="btn peq" href="/movimientos/{{ m.id }}">Editar</a>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <div class="vacio">Lo que registres mientras cuadras aparece aquí.</div>
+    {% endif %}
+  </section>
+
+  <section class="tarjeta">
+    <header><h2>Terminar</h2></header>
+    <form method="post" action="/cuentas/cuadre-fecha" class="rapido" style="margin-bottom:12px">
+      <input type="hidden" name="vista" value="cuadre">
+      <label style="margin:0; white-space:nowrap">Saldos reales al</label>
+      <input type="date" name="fecha" value="{{ cuadre.fecha }}" min="{{ fecha_inicio.isoformat() }}" max="{{ hoy.isoformat() }}" aria-label="Fecha del cuadre">
+      <button class="btn peq">Cambiar fecha</button>
+    </form>
+    <p class="muted pequeno">{% if cuadre.cuadrado %}Todo coincide. Termina el cuadre para dejarlo guardado.{% else %}Puedes terminar aunque quede diferencia (quedará anotada) o seguir otro día: el cuadre se queda abierto hasta que lo termines.{% endif %}</p>
+    <div class="acciones">
+      <form method="post" action="/cuentas/cuadre-cancelar" onsubmit="return confirm('¿Cancelar este cuadre? Los movimientos que registraste se conservan.')">
+        <input type="hidden" name="vista" value="cuadre"><button class="btn">Cancelar cuadre</button>
+      </form>
+      <form method="post" action="/cuentas/cuadre-terminar" {% if not cuadre.cuadrado %}onsubmit="return confirm('Todavía hay una diferencia de {{ dif|cop(true) }}. ¿Terminar igual?')"{% endif %}>
+        <input type="hidden" name="vista" value="cuadre"><button class="btn primario">Terminar cuadre</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endif %}

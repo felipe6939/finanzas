@@ -18,7 +18,7 @@ from ..core.fechas import Mes, hoy
 from ..db.conexion import conectar
 from ..db.migrar import migrar
 from ..importers import importacion, interprete
-from ..services import catalogos, gastos_fijos, movimientos, prestamos, punto_partida, saldos
+from ..services import catalogos, cuadre, gastos_fijos, movimientos, prestamos, punto_partida, saldos
 from ..services.errores import ErrorValidacion
 from . import reporte_pdf
 
@@ -58,6 +58,20 @@ def leer_valor(texto: str | None) -> int | None:
             return valor
     valor, _, _ = interprete._valor_token("".join(partes), None)  # '1 200 000' -> 1200000
     return valor
+
+
+def leer_saldo(texto: str | None) -> int | None:
+    """Saldo real de una cuenta: como `leer_valor`, pero acepta 0 y negativos ('-50.000')."""
+    t = (texto or "").strip().replace("−", "-")
+    if not t:
+        return None
+    negativo = t.startswith("-")
+    t = t.lstrip("-").strip()
+    digitos = t.replace("$", "").replace(".", "").replace(",", "").replace(" ", "")
+    if digitos and set(digitos) == {"0"}:
+        return 0
+    valor = leer_valor(t)
+    return None if valor is None else (-valor if negativo else valor)
 
 
 def _int(v: str | None) -> int | None:
@@ -434,8 +448,15 @@ def crear_app() -> FastAPI:
     @app.get("/cuentas", response_class=HTMLResponse)
     def panel_cuentas(request: Request, vista: str = "mes"):
         con = request.state.con
-        vista = "total" if vista == "total" else "mes"
+        vista = vista if vista in ("total", "cuadre") else "mes"
         mes = Mes.de(hoy())
+        if vista == "cuadre":
+            e = cuadre.estado(con)
+            return render(request, "cuentas.html", vista=vista, mes=mes, cuadre=e,
+                          registrado=cuadre.registrado_durante(con, e) if e else [],
+                          ultimos_cuadres=cuadre.ultimos(con),
+                          saldos_hoy=[s for s in saldos.saldos(con) if s["activa"]],
+                          transferencias=saldos.listar_transferencias(con), **contexto_formulario(con))
         if vista == "total":
             lista = saldos.saldos(con)
             visibles = [s for s in lista if s["activa"] or s["saldo"]]
@@ -457,9 +478,28 @@ def crear_app() -> FastAPI:
     async def acciones_cuentas(request: Request, accion: str):
         con = request.state.con
         form = await request.form()
-        volver = "/cuentas?vista=total" if form.get("vista") == "total" else "/cuentas"
+        vista = form.get("vista")
+        volver = f"/cuentas?vista={vista}" if vista in ("total", "cuadre") else "/cuentas"
         try:
-            if accion == "transferir":
+            if accion == "cuadre-empezar":
+                reales = {c["id"]: leer_saldo(form.get(f"real_{c['id']}"))
+                          for c in catalogos.listar_cuentas(con, solo_activas=True)}
+                cuadre.empezar(con, form.get("fecha", ""), reales)
+                msg = "Cuadre empezado. Registra los movimientos que faltan hasta que la diferencia llegue a 0."
+            elif accion == "cuadre-corregir":
+                cuadre.corregir(con, _int(form.get("cuenta")) or 0, leer_saldo(form.get("real")))
+                msg = "Saldo real actualizado."
+            elif accion == "cuadre-fecha":
+                cuadre.cambiar_fecha(con, form.get("fecha", ""))
+                msg = "Fecha del cuadre actualizada."
+            elif accion == "cuadre-terminar":
+                e = cuadre.terminar(con)
+                msg = ("¡Cuentas cuadradas!" if e["cuadrado"] else
+                       f"Cuadre terminado con una diferencia de {formato.cop(e['diferencia'], True)}.")
+            elif accion == "cuadre-cancelar":
+                cuadre.cancelar(con)
+                msg = "Cuadre cancelado."
+            elif accion == "transferir":
                 saldos.transferir(con, form.get("fecha", ""), leer_valor(form.get("valor") or ""),
                                   _int(form.get("origen")), _int(form.get("destino")), form.get("nota", ""))
                 msg = "Movimiento entre cuentas registrado."
